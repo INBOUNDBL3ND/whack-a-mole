@@ -637,8 +637,11 @@ function goFS(){
   const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;
   if(rq&&!document.fullscreenElement&&!document.webkitFullscreenElement){try{const p=rq.call(el,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>{});}catch(_){}}
 }
-document.getElementById('beginnerBtn').addEventListener('pointerdown',e=>{e.preventDefault();goFS();mode=MODES.beginner;audio();levelIdx=0;score=0;updateHUD();showIntro();});
-document.getElementById('expertBtn').addEventListener('pointerdown',e=>{e.preventDefault();goFS();mode=MODES.expert;audio();levelIdx=0;score=0;updateHUD();showIntro();});
+// Safari only grants fullscreen from a completed tap (touchend/click), never from pointerdown
+document.addEventListener('touchend',goFS,true);
+document.addEventListener('click',goFS,true);
+document.getElementById('beginnerBtn').addEventListener('pointerdown',e=>{e.preventDefault();mode=MODES.beginner;audio();levelIdx=0;score=0;updateHUD();showIntro();});
+document.getElementById('expertBtn').addEventListener('pointerdown',e=>{e.preventDefault();mode=MODES.expert;audio();levelIdx=0;score=0;updateHUD();showIntro();});
 document.getElementById('introBtn').addEventListener('pointerdown',e=>{e.preventDefault();startLevel();});
 document.getElementById('clearBtn').addEventListener('pointerdown',e=>{e.preventDefault();levelIdx++;showIntro();});
 document.getElementById('failBtn').addEventListener('pointerdown',e=>{e.preventDefault();showIntro();});
