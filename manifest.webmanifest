@@ -2,7 +2,7 @@
   "name": "Whack A Mole",
   "short_name": "Whack A Mole",
   "start_url": ".",
-  "display": "fullscreen",
+  "display": "standalone",
   "orientation": "portrait",
   "background_color": "#3FB0FF",
   "theme_color": "#3FB0FF",

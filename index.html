@@ -21,6 +21,9 @@
   }
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
   html,body{height:100%;overflow:hidden;touch-action:manipulation}
+  /* lawn green behind everything: any strip the page misses (iOS standalone safe areas) blends in */
+  html{background:#5CB829}
+  @supports(height:100dvh){html,body{height:100dvh}}
   body{
     font-family:'Nunito',system-ui,sans-serif;
     display:flex;flex-direction:column;align-items:center;
