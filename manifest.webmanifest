@@ -1,0 +1,10 @@
+{
+  "name": "Whack A Mole",
+  "short_name": "Whack A Mole",
+  "start_url": ".",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#3FB0FF",
+  "theme_color": "#3FB0FF",
+  "icons": []
+}
