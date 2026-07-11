@@ -570,6 +570,28 @@ const ovMode=document.getElementById('modeOverlay'), ovIntro=document.getElement
 const allOverlays=[ovMode,ovIntro,ovClear,ovFail,ovWin];
 const CLEAR_TITLES=['Moletastic!','You Did It!','Lawn Hero!','Super Star!'];
 
+// keep the safe-area fallback (html background) matched to each level's yard:
+// sample the bg image's bottom edge, then apply the level's brightness/saturate filter and multiply tint
+function syncSafeAreaColor(L){
+  const img=new Image();
+  img.onload=()=>{
+    const c=document.createElement('canvas');c.width=8;c.height=8;
+    const x=c.getContext('2d');
+    x.drawImage(img,img.width/2-4,img.height-8,8,8,0,0,8,8);
+    let [r,g,b]=x.getImageData(4,6,1,1).data;
+    const f=(L&&L.filter)||'';
+    const br=f.match(/brightness\(([\d.]+)\)/);if(br){const v=+br[1];r*=v;g*=v;b*=v;}
+    const sa=f.match(/saturate\(([\d.]+)\)/);
+    if(sa){const s=+sa[1],lum=.213*r+.715*g+.072*b;r=lum+(r-lum)*s;g=lum+(g-lum)*s;b=lum+(b-lum)*s;}
+    const t=L&&L.tint&&L.tint.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+    if(t){const a=t[4]===undefined?1:+t[4];
+      r=r*(1-a)+r*t[1]/255*a;g=g*(1-a)+g*t[2]/255*a;b=b*(1-a)+b*t[3]/255*a;}
+    const cl=v=>Math.max(0,Math.min(255,Math.round(v)));
+    document.documentElement.style.background=`rgb(${cl(r)},${cl(g)},${cl(b)})`;
+  };
+  img.src=src(ASSETS.bgs[L?L.bg:0]);
+}
+
 function showIntro(){
   levelIdx=Math.min(Math.max(levelIdx,0),LEVELS.length-1);
   allOverlays.forEach(o=>o.classList.add('hidden'));
@@ -579,6 +601,7 @@ function showIntro(){
   bgEl.style.filter=L.filter||'none';
   bgEl.style.transform=L.flip?'scaleX(-1)':'none';
   document.getElementById('tintLayer').style.background=L.tint||'transparent';
+  syncSafeAreaColor(L);
   applyLayout(L);
   document.getElementById('introEyebrow').textContent='Level '+(levelIdx+1)+' of '+LEVELS.length;
   document.getElementById('introTitle').textContent=L.name;
@@ -669,6 +692,7 @@ document.getElementById('winBtn').addEventListener('pointerdown',e=>{e.preventDe
 // initial background behind mode select
 document.getElementById('bgLayer').style.backgroundImage=`url(${src(ASSETS.bgs[0])})`;
 applyLayout(LEVELS[0]);
+syncSafeAreaColor(null);
 
 // iOS Safari ignores user-scalable=no, so block pinch & double-tap zoom manually
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
