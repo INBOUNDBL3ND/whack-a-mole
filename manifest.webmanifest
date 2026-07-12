@@ -1,6 +1,6 @@
 {
-  "name": "Whack A Mole",
-  "short_name": "Whack A Mole",
+  "name": "Whack A Mole STL",
+  "short_name": "Whack A Mole STL",
   "start_url": ".",
   "display": "standalone",
   "orientation": "portrait",
