@@ -96,6 +96,11 @@
   .cell.dizzy .mole{animation:wobble .45s ease-in-out infinite}
   @keyframes wobble{0%,100%{transform:translate(-50%,5%) rotate(-6deg)}50%{transform:translate(-50%,5%) rotate(6deg)}}
   .mole img{width:100%;display:block;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}
+  .mole .mineface{display:none;width:100%;text-align:center;line-height:1;
+    font-size:clamp(60px,24vw,110px);
+    filter:drop-shadow(0 0 9px rgba(255,80,40,.75)) drop-shadow(0 3px 3px rgba(0,0,0,.4))}
+  .cell.mine .mole img{display:none}
+  .cell.mine .mole .mineface{display:block}
   .cell.golden .mole img{filter:drop-shadow(0 0 10px #FFE066) drop-shadow(0 0 18px #FFC93C) saturate(1.35) brightness(1.12)}
   .cell.tough .mole img{filter:drop-shadow(0 0 8px #FF4D4D) drop-shadow(0 0 16px #C81E1E) contrast(1.15)}
   .cell.boss{width:38%}
@@ -353,7 +358,7 @@ const LEVELS = [
     time:30, target:320, tough:.24, golden:.13, speed:1.3, bg:5, layout:LAYOUTS.E,
     filter:'brightness(.96) saturate(1.2)', tint:'rgba(255,130,40,.25)' },
   { name:'Laumeier Sculpture Park', desc:'The moles think the giant sculptures are dirt mounds! The sun is setting and golden moles are everywhere!',
-    time:30, target:450, tough:.28, golden:.18, speed:1.45, bg:6, layout:LAYOUTS.F,
+    time:30, target:450, tough:.28, golden:.18, speed:1.45, bg:6, layout:LAYOUTS.F, bgPos:'82% bottom',
     filter:'brightness(.9) saturate(1.15)', tint:'rgba(255,100,60,.28)' },
   { name:'The Hill \u2014 BOSS', desc:'THE FOREMAN is back, and he\u2019s crashing dinner on The Hill! He\u2019s tougher and quicker this time.',
     time:60, boss:true, bossMult:1.25, tough:0, golden:0, speed:1.5, bg:7, layout:LAYOUTS.BOSS2,
@@ -381,7 +386,7 @@ for (let i = 0; i < 9; i++){
   c.className = 'cell';
   c.innerHTML = `
     <div class="mound"></div>
-    <div class="window"><div class="mole"><img src="${moleSrc}" alt="" draggable="false"></div></div>
+    <div class="window"><div class="mole"><img src="${moleSrc}" alt="" draggable="false"><span class="mineface">\u{1F4A3}</span></div></div>
     <div class="rim"></div>
     <div class="hit"></div>`;
   board.appendChild(c);
@@ -401,7 +406,7 @@ function applyLayout(L){
 // ---- state ----
 let levelIdx = 0, score = 0, levelStartScore = 0, best = 0;
 let timeLeft = 0, levelTime = 30, playing = false, bossHP = 0, bossHPMax = 1;
-let tickInt = null, spawnTO = null;
+let tickInt = null, spawnTO = null, mineTO = null;
 
 const $score=document.getElementById('score'), $time=document.getElementById('time'), $lvl=document.getElementById('lvl');
 const $goalName=document.getElementById('goalName'), $goalNum=document.getElementById('goalNum'), $goalFill=document.getElementById('goalFill');
@@ -453,13 +458,16 @@ function raise(c, kind){
   const d = difficulty();
   c.up = true; c.hittable = true; c.kind = kind; c.hitsThisPop = 0;
   c.hp = kind==='golden' ? 3 : kind==='tough' ? 2 : 1;
-  c.el.classList.remove('bonked','dizzy','golden','tough','hitflash');
+  c.el.classList.remove('bonked','dizzy','golden','tough','hitflash','mine');
   if(kind==='golden') c.el.classList.add('golden');
   if(kind==='tough')  c.el.classList.add('tough');
+  if(kind==='mine')   c.el.classList.add('mine');
   c.el.classList.add('up');
   popSound();
   let stay;
-  if(kind==='boss'){
+  if(kind==='mine'){
+    stay = 950 + Math.random()*500;
+  } else if(kind==='boss'){
     const hpFrac = bossHP/bossHPMax;
     stay = mode.bossStay[1] + (mode.bossStay[0]-mode.bossStay[1])*hpFrac;
   } else if(kind==='tough'){
@@ -493,9 +501,19 @@ function scheduleBoss(delay){
     else scheduleBoss(250);
   }, delay);
 }
+function scheduleMine(delay){
+  mineTO = setTimeout(()=>{
+    if(!playing || !LEVELS[levelIdx].boss) return;
+    if(!cells.some(c=>c.up && c.kind==='mine')){
+      const free = cells.filter(c=>c.active && !c.up);
+      if(free.length) raise(free[Math.floor(Math.random()*free.length)], 'mine');
+    }
+    scheduleMine((1500 + Math.random()*1400) * mode.gapMult / LEVELS[levelIdx].speed);
+  }, delay);
+}
 function hideMole(c){
   c.up=false; c.hittable=false; c.kind='normal'; clearTimeout(c.timer); c.timer=null;
-  c.el.classList.remove('up','bonked','dizzy','golden','tough','hitflash');
+  c.el.classList.remove('up','bonked','dizzy','golden','tough','hitflash','mine');
 }
 
 // ---- hitting ----
@@ -503,6 +521,15 @@ function whack(c){
   if(!playing || !c.up || !c.hittable || c.cool) return;
   c.cool = true; setTimeout(()=>c.cool=false, 150);
 
+  if(c.kind==='mine'){
+    stopPlay();
+    blip(90,30,0.5,0.4,'sawtooth');
+    if(navigator.vibrate) navigator.vibrate([60,40,120]);
+    c.el.classList.add('up','mine','bonked');
+    spawnStars(c.el); spawnFloat(c.el,'BOOM!','tough');
+    setTimeout(()=>{ c.el.classList.remove('up','mine','bonked'); levelFailed('You hit a landmine!'); }, 700);
+    return;
+  }
   if(c.kind==='boss'){
     bossHP--; score += 20; updateHUD();
     bossSound(); if(navigator.vibrate) navigator.vibrate(25);
@@ -600,6 +627,7 @@ function showIntro(){
   const bgEl=document.getElementById('bgLayer');
   bgEl.style.backgroundImage=`url(${(ASSETS.bgs[L.bg])})`;
   bgEl.style.filter=L.filter||'none';
+  bgEl.style.backgroundPosition=L.bgPos||'center bottom';
   bgEl.style.transform=L.flip?'scaleX(-1)':'none';
   document.getElementById('tintLayer').style.background=L.tint||'transparent';
   syncSafeAreaColor(L);
@@ -610,7 +638,8 @@ function showIntro(){
   const legend=document.getElementById('introLegend'); legend.innerHTML='';
   let items;
   if(L.boss){
-    items=[['#B24DFF','THE FOREMAN \u2014 '+Math.round(mode.bossHP*(L.bossMult||1))+' bops to win, 20 pts each']];
+    items=[['#B24DFF','THE FOREMAN \u2014 '+Math.round(mode.bossHP*(L.bossMult||1))+' bops to win, 20 pts each'],
+           ['#33302E','Landmine \u2014 DON\u2019T bop it or the level starts over!']];
   } else {
     items=[['#FFC53D','Regular mole \u2014 1 bop, 10 pts']];
     if(L.tough) items.push(['#FF4D4D','Tough mole \u2014 2 bops, 15 pts']);
@@ -637,10 +666,10 @@ function startLevel(){
     if(timeLeft<=5)$time.classList.add('time-low');
     if(timeLeft<=0) timeUp();
   },1000);
-  if(L.boss) scheduleBoss(700);
+  if(L.boss){ scheduleBoss(700); scheduleMine(2200); }
   else setTimeout(popMole,400);
 }
-function stopPlay(){ playing=false; clearInterval(tickInt); clearTimeout(spawnTO); cells.forEach(hideMole); }
+function stopPlay(){ playing=false; clearInterval(tickInt); clearTimeout(spawnTO); clearTimeout(mineTO); cells.forEach(hideMole); }
 function timeUp(){
   const L=LEVELS[levelIdx];
   stopPlay();
